@@ -519,9 +519,9 @@ namespace Rsbc.Dmf.CaseManagement
                 }
            
                 dmerDoc.dfp_aiprocessedstatus = request.AIProccessedStatus;
-                dmerDoc.dfp_aidpspriority = request.AIPriority != null ? request.AIPriority : dmerDoc.dfp_priority;
-                dmerDoc.dfp_queue = request.Queue != null ? request.Queue : dmerDoc.dfp_queue;
-                dmerDoc.dfp_aidmerstatus = request.DmerStatus != null ? request.DmerStatus : dmerDoc.dfp_dmerstatus;
+                dmerDoc.dfp_aidpspriority = request.AIPriority != null ? request.AIPriority : dmerDoc.dfp_aidpspriority;
+                dmerDoc.dfp_aiqueue = request.Queue != null ? request.Queue : dmerDoc.dfp_aiqueue;
+                dmerDoc.dfp_aidmerstatus = request.DmerStatus != null ? request.DmerStatus : dmerDoc.dfp_aidmerstatus;
                 dmerDoc.dfp_notes = request.Notes ?? dmerDoc.dfp_notes;
                 dmerDoc.dfp_aiisduplicate = request.AiIsDuplicate;
                 dynamicsContext.UpdateObject(dmerDoc);
