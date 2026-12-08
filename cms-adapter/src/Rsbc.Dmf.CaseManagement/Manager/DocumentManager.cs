@@ -491,14 +491,14 @@ namespace Rsbc.Dmf.CaseManagement
                
                 
             }
-            logger.LogDebug($"Completed GetDmerRecordsPaginated base query and .LoadPropertyAsync");
+            logger.LogInformation($"Completed GetDmerRecordsPaginated base query");
             
             logger.LogDebug($"Start loading driver document and case with nested query");
 
             var dmerRecords = _mapper.Map<List<DmerDocumentRecord>>(dmerDocumenturls);
             foreach (var document in dmerRecords)
             {
-                if (document.DmerDocumentDriver.LicenceNumber == "00000000")
+                if (document.DmerDocumentDriver?.LicenceNumber == "00000000")
                 {
                     logger.LogDebug($"... do not load document related to triage drivers.");
                     continue;
