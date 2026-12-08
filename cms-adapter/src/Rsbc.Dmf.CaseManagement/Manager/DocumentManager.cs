@@ -473,7 +473,8 @@ namespace Rsbc.Dmf.CaseManagement
                         </filter>
                       </entity>
                     </fetch>";
-
+            logger.LogDebug($"Start GetDmerRecordsPaginated base query...");
+            
             var dmerDocumenturls = dynamicsContext.CreateQuery<bcgov_documenturl>("bcgov_documenturls")
                                                 .AddQueryOption("fetchXml", fetchXml)
                                                 .ToList();
@@ -490,10 +491,19 @@ namespace Rsbc.Dmf.CaseManagement
                
                 
             }
+            logger.LogDebug($"Completed GetDmerRecordsPaginated base query and .LoadPropertyAsync");
+            
+            logger.LogDebug($"Start loading driver document and case with nested query");
 
             var dmerRecords = _mapper.Map<List<DmerDocumentRecord>>(dmerDocumenturls);
             foreach (var document in dmerRecords)
             {
+                if (document.DmerDocumentDriver.LicenceNumber == "00000000")
+                {
+                    logger.LogDebug($"... do not load document related to triage drivers.");
+                    continue;
+                }
+
                 if(document.DmerDocumentDriver != null)
                 {
                     document.DmerDocumentDriver.Documents = await GetDmerDocumentsForDriver(document.DmerDocumentDriver?.DriverId, document.DocumentRecordId);
