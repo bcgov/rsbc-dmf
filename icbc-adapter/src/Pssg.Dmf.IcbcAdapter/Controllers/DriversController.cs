@@ -35,7 +35,7 @@ namespace Rsbc.Dmf.IcbcAdapter.Controllers
     [Authorize]
     [ApiController]
     [Route("[controller]")]
-    public class DriverController : Controller
+    public class DriversController : Controller
     {
         private readonly IConfiguration _configuration;
         private readonly ILogger<DmersController> _logger;
@@ -43,7 +43,7 @@ namespace Rsbc.Dmf.IcbcAdapter.Controllers
         private readonly IServiceScopeFactory _serviceScopeFactory;
 
 
-        public DriverController(IConfiguration configuration, ILogger<DmersController> logger, IServiceScopeFactory serviceScopeFactory)
+        public DriversController(IConfiguration configuration, ILogger<DmersController> logger, IServiceScopeFactory serviceScopeFactory)
         {
             _configuration = configuration;
             _logger = logger;
@@ -61,7 +61,7 @@ namespace Rsbc.Dmf.IcbcAdapter.Controllers
         [ProducesResponseType(typeof(DriverAndDocumentsResponse), StatusCodes.Status200OK)]
         [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
         [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status500InternalServerError)]
-        public ActionResult GetDriverMetaandDocuments([FromBody] DriverLicenseNumber requestBody)
+        public ActionResult GetDriverMetaAndDocuments([FromBody] DriverLicenseNumber requestBody)
         {
             using var scope = _serviceScopeFactory.CreateScope();
             var caseManagerClient = scope.ServiceProvider.GetRequiredService<CaseManager.CaseManagerClient>();
