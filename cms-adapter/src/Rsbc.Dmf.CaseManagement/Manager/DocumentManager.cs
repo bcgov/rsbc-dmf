@@ -466,7 +466,7 @@ namespace Rsbc.Dmf.CaseManagement
                         </link-entity> 
                         <filter type='and'>
                           <condition attribute='dfp_submittalstatus' operator='eq' value='100000010'/>
-                          <condition attribute='statecode' operator='eq' value='0'/>
+                          <condition attribute='statecode' operator='eq' value='0'/> 
                           <condition attribute='dfp_processor' operator='null'/>
                           <filter type='or'>
                             <condition attribute='dfp_aiprocessedstatus' operator='eq' value='100000000'/>
@@ -476,6 +476,19 @@ namespace Rsbc.Dmf.CaseManagement
                       </entity>
                     </fetch>";
             
+
+            /*
+                        <filter type='and'>
+                          <condition attribute='dfp_submittalstatus' operator='eq' value='100000010'/>      - Submitted = UPLOADED
+                          <condition attribute='statecode' operator='eq' value='0'/>                        - Dynamics Status = "Active"
+                          <condition attribute='dfp_processor' operator='null'/>                            - Not assigned to any one
+                          <filter type='or'>
+                            <condition attribute='dfp_aiprocessedstatus' operator='eq' value='100000000'/>  - AI Processed status = N/A or null
+                            <condition attribute='dfp_aiprocessedstatus' operator='null'/>
+                          </filter>
+                        </filter>
+            */
+
             var dmerDocumenturls = dynamicsContext.CreateQuery<bcgov_documenturl>("bcgov_documenturls")
                                                 .AddQueryOption("fetchXml", fetchXml)
                                                 .ToList();

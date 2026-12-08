@@ -97,6 +97,7 @@ namespace Rsbc.Dmf.IcbcAdapter.Controllers
         /// <returns>DMER items, the requested page_size, and a nextLink for full pages.</returns>
         /// <param name="count">Maximum number of records to return</param>
         [HttpGet("")]
+        [SwaggerOperation(Summary = "Fetch a batch of Dmer records to be process with agentic workflow", Description = "Returns 'count' number of records that are, 1) Not assigned to anyone; 2) Not 'Inactive' in Dynamics; 3) AI Processed status is 'NA' or null; 4) Submittal_status is 'uploaded'")]
         [Produces("application/json")]
         public ActionResult GetDmerBatch(
             [FromQuery, Range(1, 500)] int count = 50)
