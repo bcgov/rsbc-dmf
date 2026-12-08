@@ -466,6 +466,8 @@ namespace Rsbc.Dmf.CaseManagement
                         </link-entity> 
                         <filter type='and'>
                           <condition attribute='dfp_submittalstatus' operator='eq' value='100000010'/>
+                          <condition attribute='statecode' operator='eq' value='0'/>
+                          <condition attribute='dfp_processor' operator='null'/>
                           <filter type='or'>
                             <condition attribute='dfp_aiprocessedstatus' operator='eq' value='100000000'/>
                             <condition attribute='dfp_aiprocessedstatus' operator='null'/>
@@ -473,7 +475,6 @@ namespace Rsbc.Dmf.CaseManagement
                         </filter>
                       </entity>
                     </fetch>";
-            logger.LogDebug($"Start GetDmerRecordsPaginated base query...");
             
             var dmerDocumenturls = dynamicsContext.CreateQuery<bcgov_documenturl>("bcgov_documenturls")
                                                 .AddQueryOption("fetchXml", fetchXml)
@@ -493,8 +494,6 @@ namespace Rsbc.Dmf.CaseManagement
             }
             logger.LogInformation($"Completed GetDmerRecordsPaginated base query");
             
-            logger.LogDebug($"Start loading driver document and case with nested query");
-
             var dmerRecords = _mapper.Map<List<DmerDocumentRecord>>(dmerDocumenturls);
             foreach (var document in dmerRecords)
             {
