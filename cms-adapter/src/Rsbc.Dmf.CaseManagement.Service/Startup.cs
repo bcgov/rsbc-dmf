@@ -175,7 +175,7 @@ namespace Rsbc.Dmf.CaseManagement.Service
                     .Enrich.WithExceptionDetails()
                     // ensure that logs do not have an entry for each health check
                     .Filter.ByExcluding(Matching.FromSource("Microsoft.AspNetCore.Routing.EndpointMiddleware"))
-                    .WriteTo.Console()
+                    .WriteTo.Console(outputTemplate: "[{Timestamp:yyyy-MM-dd HH:mm:ss} {Level:u3}] {Message:lj}{NewLine}{Exception}")
                     .WriteTo.EventCollector(Configuration["SPLUNK_COLLECTOR_URL"],
                         sourceType: "cmsadapter", eventCollectorToken: Configuration["SPLUNK_TOKEN"],
                         restrictedToMinimumLevel: LogEventLevel.Information,
