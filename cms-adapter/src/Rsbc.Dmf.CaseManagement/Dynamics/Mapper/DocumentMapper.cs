@@ -67,8 +67,8 @@ namespace Rsbc.Dmf.CaseManagement.Dynamics
                     .ForMember(dest => dest.DocumentUrl, opt => opt.MapFrom(src => src.bcgov_url))
                     .ForMember(dest => dest.DocumentType, opt => opt.MapFrom(src => src.dfp_DocumentTypeID.dfp_name))
                     .ForMember(dest => dest.DocumentPriority, opt => opt.MapFrom(src => TranslatePriority(src.dfp_priority)))
-                    .ForMember(dest => dest.ReceivedDate, opt => opt.MapFrom(src => src.dfp_faxreceiveddate.HasValue //force to ISO 8601 string
-                                                                     ? src.dfp_faxreceiveddate.Value.UtcDateTime.ToString("yyyy-MM-dd'T'HH:mm:ss'Z'", CultureInfo.InvariantCulture) 
+                    .ForMember(dest => dest.ReceivedDate, opt => opt.MapFrom(src => src.bcgov_receiveddate.HasValue //force to ISO 8601 string
+                                                                     ? src.bcgov_receiveddate.Value.UtcDateTime.ToString("yyyy-MM-dd'T'HH:mm:ss'Z'", CultureInfo.InvariantCulture) 
                                                                      : src.createdon.Value.UtcDateTime.ToString("yyyy-MM-dd'T'HH:mm:ss'Z'", CultureInfo.InvariantCulture)))
                     .ForMember(dest => dest.DocumentTypeBusinessArea, opt => opt.MapFrom(src => ConvertBusinessAreaToString(src.dfp_DocumentTypeID.dfp_businessarea)))
                     .ForMember(dest => dest.DmerDocumentDriver, opt => opt.MapFrom(src => src.dfp_DriverId))
@@ -81,8 +81,7 @@ namespace Rsbc.Dmf.CaseManagement.Dynamics
                     .ForMember(dest => dest.SubmittalStatus, opt => opt.MapFrom(src => TranslateSubmittalStatusInt(src.dfp_submittalstatus)))
                     .ForMember(dest => dest.UploadedDate, opt => opt.MapFrom(src => src.createdon.Value.UtcDateTime.ToString("yyyy-MM-dd'T'HH:mm:ss'Z'", CultureInfo.InvariantCulture))) //force to ISO 8601 string
                     .ForMember(dest => dest.DocumentRecordId, opt => opt.MapFrom(src => src.bcgov_documenturlid.ToString()))
-                    .AddTransform(NullStringConverter);               
-
+                    .AddTransform(NullStringConverter);      
             }
 
             private Expression<Func<string, string>> NullStringConverter = x => x ?? string.Empty;

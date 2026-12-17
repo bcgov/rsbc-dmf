@@ -1,14 +1,16 @@
-﻿using Grpc.Core;
-using System.Threading.Tasks;
-using System;
-using Microsoft.Extensions.Logging;
-using AutoMapper;
-using System.Collections.Generic;
+﻿using AutoMapper;
+using Grpc.Core;
 using Microsoft.Extensions.Configuration;
-using System.Linq;
+using Microsoft.Extensions.Logging;
+using Rsbc.Dmf.CaseManagement.Dto;
 using Rsbc.Dmf.CaseManagement.Dynamics.Mapper;
+using System;
+using System.Collections.Generic;
 using System.Configuration;
+using System.Linq;
 using System.Runtime.CompilerServices;
+using Microsoft.AspNetCore.Builder;
+using System.Threading.Tasks;
 
 namespace Rsbc.Dmf.CaseManagement.Service
 {
@@ -233,8 +235,7 @@ namespace Rsbc.Dmf.CaseManagement.Service
             {
                 var result = await _documentManager.GetDmerRecordsPaginated(new DmerRecordsPaginatedRequest
                 {
-                    PageSize = request.PageSize,
-                    Cursor = request.Cursor
+                    Count = request.Count
                 });
 
                 var documents = _mapper.Map<IEnumerable<DmerDocumentFile>>(result);
@@ -246,6 +247,83 @@ namespace Rsbc.Dmf.CaseManagement.Service
             {
                 _logger.LogError(ex, "Error fetching DMER records with pagination");
                 reply.ErrorDetail = ex.Message;
+                reply.ResultStatus = ResultStatus.Fail;
+            }
+            return reply;
+        }
+
+        public async override Task<SetDmerAIProccessedStatusReply> SetDmerAIProccessedStatus(SetDmerAIProccessedStatusRequest request, ServerCallContext context)
+        {
+            var reply = new SetDmerAIProccessedStatusReply();
+            try
+            {
+                var result = await _documentManager.SetDmerAIProccessedStatus(new SetDmerAIProccessedStatus
+                {
+                    DocumenturlId = request.DocumenturlId,
+                    AIProccessedStatus = request.DmerAiStatus,
+                    AIPriority = request.AIPriority,
+                    Queue = request.Queue,
+                    DmerStatus = request.DmerStatus,
+                    AiIsDuplicate = request.AiIsDuplicate == 1,
+                    Notes = request.Notes
+                });
+                reply.ResultStatus = ResultStatus.Success;
+
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex, "Error setting DMER AI processed status");
+                reply.ErrorMessage = ex.Message;
+                reply.ResultStatus = ResultStatus.Fail;
+            }
+
+            return reply;
+        }
+
+        public async override Task<BatchSetDmerAIProccessedStatusInProgressReply> BatchSetDmerAIProccessedStatusInProgress(BatchSetDmerAIProccessedStatusInProgressRequest request, ServerCallContext context)
+        {
+            var reply = new BatchSetDmerAIProccessedStatusInProgressReply();
+            try
+            {
+                var result = await _documentManager.BatchSetDmerAIProccessedStatusInProgress(new BatchSetDmerAIProccessedStatusInProgress
+                {
+                    DmerAiStatus = request.DmerAiStatus,
+                    DocumenturlIds = request.DocumenturlId.ToList()
+                });
+                reply.ResultStatus = ResultStatus.Success;
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex, "Error setting DMER AI processed status");
+                reply.ErrorMessage = ex.Message;
+                reply.ResultStatus = ResultStatus.Fail;
+            }
+            return reply;
+        }
+        public async override Task<AddDriverToAiDmerDocumentReply> AddDriverToAiDmerDocument(AddDriverToAiDmerDocumentRequest request, ServerCallContext context)
+        {
+            var reply = new AddDriverToAiDmerDocumentReply();
+            try
+            {
+                var command = _mapper.Map<DmerDriverRequest>(request);
+                var result = await _documentManager.AddDriverToAiDmerDocument(command);
+                reply.DriverOpenCase = _mapper.Map<DmerDriverCase>(result.DriverOpenCase);
+                if (result.Success)
+                {
+                    reply.ResultStatus = ResultStatus.Success;
+                    reply.ResultMessage = result.ReplyMessage;
+                }
+                else
+                {
+                    reply.ResultStatus =  ResultStatus.Fail;
+                    reply.ResultMessage = result.ReplyMessage;
+                }
+                
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex, "Error adding driver to AI DMER document");
+                reply.ResultMessage = ex.Message;
                 reply.ResultStatus = ResultStatus.Fail;
             }
             return reply;
