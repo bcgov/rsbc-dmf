@@ -23,6 +23,7 @@ namespace Rsbc.Dmf.BcMailAdapter.Services
     public class BcMailService: BcMailAdapter.BcMailAdapterBase
     {
         private readonly ILogger<BcMailService> _logger;
+        private readonly ILogger<SftpUtils> _sftpLogger;
         private readonly IConfiguration _configuration;        
         private readonly CaseManager.CaseManagerClient _caseManagerClient;
         private readonly DocumentStorageAdapter.DocumentStorageAdapterClient _documentStorageAdapterClient;
@@ -33,10 +34,11 @@ namespace Rsbc.Dmf.BcMailAdapter.Services
         /// </summary>
         /// <param name="logger"></param>      
         /// <param name="configuration"></param>
-        public BcMailService(ILogger<BcMailService> logger, IConfiguration configuration, CaseManager.CaseManagerClient caseManagerClient, DocumentStorageAdapter.DocumentStorageAdapterClient documentStorageAdapterClient)
+        public BcMailService(ILogger<BcMailService> logger, ILogger<SftpUtils> sftpLogger, IConfiguration configuration, CaseManager.CaseManagerClient caseManagerClient, DocumentStorageAdapter.DocumentStorageAdapterClient documentStorageAdapterClient)
         {
             _configuration = configuration;
             _logger = logger;
+            _sftpLogger = sftpLogger;
             _caseManagerClient = caseManagerClient;
             _documentStorageAdapterClient = documentStorageAdapterClient;
           
@@ -52,7 +54,7 @@ namespace Rsbc.Dmf.BcMailAdapter.Services
         {
             var result = new ResultStatusReply();
 
-            var sfegUtils = new SftpUtils(_configuration, _caseManagerClient, _documentStorageAdapterClient);
+            var sfegUtils = new SftpUtils(_configuration, _caseManagerClient, _documentStorageAdapterClient, _sftpLogger);
             sfegUtils.SendDocumentsToBcMail();
             return Task.FromResult(result);
 
@@ -68,7 +70,7 @@ namespace Rsbc.Dmf.BcMailAdapter.Services
         {
             var result = new ResultStatusReply();
 
-            var sfegUtils = new SftpUtils(_configuration, _caseManagerClient, _documentStorageAdapterClient);
+            var sfegUtils = new SftpUtils(_configuration, _caseManagerClient, _documentStorageAdapterClient, _sftpLogger);
             sfegUtils.CheckConnection();
             return Task.FromResult(result);
 
