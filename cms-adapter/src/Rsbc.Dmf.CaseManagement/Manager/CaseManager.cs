@@ -5204,7 +5204,7 @@ namespace Rsbc.Dmf.CaseManagement
 
                             if (pdfDocument.dfp_DriverId?.dfp_licensenumber == null || pdfDocument.dfp_CaseId?.title == null)
                             {
-                                logger.LogWarning($"GetPdfDocuments: Missing driver or case information - CaseId: {pdfDocument.dfp_CaseId?.dfp_caseid}, DriverId: {pdfDocument.dfp_DriverId?.dfp_driverid}, CaseTitle: {pdfDocument?.dfp_CaseId?.title}");
+                                logger.LogWarning($"GetPdfDocuments: Missing driver or case information - CaseId: {pdfDocument.dfp_CaseId?.incidentid}, DriverId: {pdfDocument.dfp_DriverId?.dfp_driverid}, CaseTitle: {pdfDocument?.dfp_CaseId?.title}");
                             }
                             else
                             {
