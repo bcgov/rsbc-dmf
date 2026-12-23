@@ -37,8 +37,8 @@ namespace Rsbc.Dmf.CaseManagement.Client
                 var channel = GrpcChannel.ForAddress(serviceUrl, new GrpcChannelOptions
                 {
                     HttpClient = httpClient,
-                    MaxReceiveMessageSize = 50 * 1024 * 1024,  // 50 MB
-                    MaxSendMessageSize = 50 * 1024 * 1024      // 50 MB
+                    MaxReceiveMessageSize = 50 * 1024 * 1024,
+                    MaxSendMessageSize = 50 * 1024 * 1024
                 });
 
                 if (string.IsNullOrEmpty(clientSecret))
