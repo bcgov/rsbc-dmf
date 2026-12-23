@@ -132,111 +132,212 @@ namespace Rsbc.Interfaces
         public Dmf.BcMailAdapter.ResultStatusReply SendDocumentsToBcMail()
         {
             var result = new Dmf.BcMailAdapter.ResultStatusReply();
-            //Step 1: 
-            // call cms adpter to get the list of documents in "Send to BC Mail " Status
-            var emptyRequest = new Rsbc.Dmf.CaseManagement.Service.EmptyRequest();
-            PdfDocumentReply documentsResponse = _caseManagerClient.GetPdfDocuments(emptyRequest);
+            int totalDocuments = 0;
+            int successCount = 0;
+            int failureCount = 0;
+            int skipCount = 0;
 
-            // Step 2:
-            //Is the fileurl is same as the document url?
-            //Get the actual pdf documents for the above list from document storage adapter
-
-            foreach (var doc in documentsResponse.PdfDocuments)
+            Log.Information("========== BC Mail Send Process Started ==========");
+            try
             {
-                // get document from s3
-
-                var s3request = new DownloadFileRequest()
-                {
-                    // ServerRelativeUrl = doc.PdfDocumentId
-                    // Are we storing the document url in pdfDocument 
-                    ServerRelativeUrl = doc.ServerUrl,
-
-                };
-
-                var fileResult = _documentStorageAdapterClient.DownloadFile(s3request);
-
-                if (fileResult.ResultStatus == Pssg.DocumentStorageAdapter.ResultStatus.Success)
-                {
-
+                //Step 1: 
+                // call cms adpter to get the list of documents in "Send to BC Mail " Status
+                var emptyRequest = new Rsbc.Dmf.CaseManagement.Service.EmptyRequest();
+                Log.Information("Retrieving documents with 'SendToBCMail' status from CMS Adapter...");
                 
+                PdfDocumentReply documentsResponse = _caseManagerClient.GetPdfDocuments(emptyRequest);
+                totalDocuments = documentsResponse.PdfDocuments.Count;
 
-                    // Step 3
-                    // After getting the documents put the files on the SFEG Directory
+                Log.Information($"Retrieved {totalDocuments} document(s) ready for BC Mail processing");
 
-                    string username = _configuration["SCP_USER"];
-                    string password = _configuration["SCP_PASS"];
-                    string host = _configuration["SCP_HOST"];
-                    string key = _configuration["SCP_KEY"];
+                if (totalDocuments == 0)
+                {
+                    Log.Information("No documents to process. Exiting.");
+                    Log.Information("========== BC Mail Send Process Completed ==========");
+                    return result;
+                }
 
-                    // Check the folder and file name and confirm
-                    string folder = _configuration["SCP_FOLDER"];
+                // Step 2:
+                //Is the fileurl is same as the document url?
+                //Get the actual pdf documents for the above list from document storage adapter
 
-                    // verify file name
-                    var filename = doc.Filename;
+                int documentNumber = 0;
+                foreach (var doc in documentsResponse.PdfDocuments)
+                {
+                    documentNumber++;
+                    Log.Information($"\n--- Processing Document {documentNumber}/{totalDocuments} ---");
+                    Log.Information($"Filename: {doc.Filename}");
 
-                        if (CheckScpSettings(host, username, key))
+                    try
+                    {
+                        // get document from s3
+                        var s3request = new DownloadFileRequest()
                         {
-                            Log.Logger.Information("No SCP configuration, skipping check for work.");
+                            // ServerRelativeUrl = doc.PdfDocumentId
+                            // Are we storing the document url in pdfDocument 
+                            ServerRelativeUrl = doc.ServerUrl,
 
-                        }
-                        else
+                        };
+
+                        Log.Information($"Downloading document from S3: {doc.ServerUrl}");
+                        var fileResult = _documentStorageAdapterClient.DownloadFile(s3request);
+
+                        if (fileResult.ResultStatus == Pssg.DocumentStorageAdapter.ResultStatus.Success)
                         {
-                            var connectionInfo = GetConnectionInfo(host, username, key);
+                            Log.Information($"S3 Download successful. File size: {fileResult.Data.Length} bytes");
 
-                            using (var client = new SftpClient(connectionInfo))
+                            // Step 3
+                            // After getting the documents put the files on the SFEG Directory
+
+                            string username = _configuration["SCP_USER"];
+                            string password = _configuration["SCP_PASS"];
+                            string host = _configuration["SCP_HOST"];
+                            string key = _configuration["SCP_KEY"];
+
+                            // Check the folder and file name and confirm
+                            string folder = _configuration["SCP_FOLDER"];
+
+                            // verify file name
+                            var filename = doc.Filename;
+
+                            if (CheckScpSettings(host, username, key))
                             {
-                                client.Connect();
-                                Log.Logger.Information("Connected");
-
-                                if (string.IsNullOrEmpty(folder))
-                                {
-                                    folder = client.WorkingDirectory;
-                                }
-
-                                var stream = new MemoryStream(fileResult.Data.ToByteArray());
-
-                                var filePath = Path.Combine(folder, filename);
-
+                                Log.Error($"SFTP Configuration Error: Missing required SFTP settings (Host, User, or Key). Skipping document {doc.PdfDocumentId}");
+                                skipCount++;
+                            }
+                            else
+                            {
                                 try
                                 {
-                                    client.UploadFile(stream, filePath);
-                                    // Update the status to SEND and attach the document
+                                    Log.Information($"Connecting to SFTP server: {host}");
+                                    var connectionInfo = GetConnectionInfo(host, username, key);
 
-                                    Log.Information($"SFTP Upload complete for {filePath}");
-
-                                    var pdfDocument = new PdfDocument()
+                                    using (var client = new SftpClient(connectionInfo))
                                     {
-                                        PdfDocumentId = doc.PdfDocumentId,
-                                        StatusCode = PdfDocument.Types.StatusCodeOptions.Sent
-                                    };
+                                        client.Connect();
+                                        Log.Information($"SFTP Connection established to {host}");
 
+                                        if (string.IsNullOrEmpty(folder))
+                                        {
+                                            folder = client.WorkingDirectory;
+                                            Log.Information($"Using default SFTP working directory: {folder}");
+                                        }
+                                        else
+                                        {
+                                            Log.Information($"Using configured SFTP folder: {folder}");
+                                        }
 
-                                    _caseManagerClient.UpdateDocumentStatus(pdfDocument);
+                                        var stream = new MemoryStream(fileResult.Data.ToByteArray());
+
+                                        var filePath = Path.Combine(folder, filename);
+                                        Log.Information($"Uploading to SFTP path: {filePath}");
+
+                                        try
+                                        {
+                                            client.UploadFile(stream, filePath);
+                                            Log.Information($"SFTP Upload successful for {filePath}");
+
+                                            // Update the status to SENT
+                                            Log.Information($"Updating document status to 'Sent' in CMS for Document: {doc.PdfDocumentId}");
+                                            var pdfDocument = new PdfDocument()
+                                            {
+                                                PdfDocumentId = doc.PdfDocumentId,
+                                                StatusCode = PdfDocument.Types.StatusCodeOptions.Sent
+                                            };
+
+                                            var statusUpdateResult = _caseManagerClient.UpdateDocumentStatus(pdfDocument);
+                                            Log.Information($"Document status updated to 'Sent'");
+                                            successCount++;
+                                            Log.Information($"Document {documentNumber} processed successfully");
+                                        }
+                                        catch (Exception uploadEx)
+                                        {
+                                            // set the status to FailedToSend
+                                            failureCount++;
+                                            result.ResultStatus = Dmf.BcMailAdapter.ResultStatus.Fail;
+                                            Log.Error(uploadEx, $"SFTP Upload Error for Document ID {doc.PdfDocumentId}, Filename: {filename}");
+                                            Log.Information($"Updating document status to 'FailedToSend' in CMS due to upload error");
+
+                                            try
+                                            {
+                                                _caseManagerClient.UpdateDocumentStatus(new PdfDocument()
+                                                {
+                                                    PdfDocumentId = doc.PdfDocumentId,
+                                                    StatusCode = PdfDocument.Types.StatusCodeOptions.FailedToSend
+                                                });
+                                            }
+                                            catch (Exception statusEx)
+                                            {
+                                                Log.Error(statusEx, $"Failed to update document status to 'FailedToSend' for Document ID: {doc.PdfDocumentId}");
+                                            }
+                                        }
+                                    }
                                 }
-
-                                catch (Exception ex)
-
+                                catch (Exception sftpConnEx)
                                 {
-                                    // set the status to Fail To 
+                                    failureCount++;
                                     result.ResultStatus = Dmf.BcMailAdapter.ResultStatus.Fail;
-                                    Log.Error(ex, "Send Documents to BC mail : Set the status to Failed to send ");
+                                    Log.Error(sftpConnEx, $"SFTP Connection Error for Document ID {doc.PdfDocumentId}");
+                                    Log.Information($"Updating document status to 'FailedToSend' in CMS due to connection error");
 
-                                    _caseManagerClient.UpdateDocumentStatus(new PdfDocument()
+                                    try
                                     {
-                                        PdfDocumentId = doc.PdfDocumentId,
-                                        StatusCode = PdfDocument.Types.StatusCodeOptions.FailedToSend
-                                    });
-
+                                        _caseManagerClient.UpdateDocumentStatus(new PdfDocument()
+                                        {
+                                            PdfDocumentId = doc.PdfDocumentId,
+                                            StatusCode = PdfDocument.Types.StatusCodeOptions.FailedToSend
+                                        });
+                                        Log.Error($"Document status updated to 'FailedToSend' (100000006) in CMS");
+                                    }
+                                    catch (Exception statusEx)
+                                    {
+                                        Log.Error(statusEx, $"Failed to update document status to 'FailedToSend' for Document ID: {doc.PdfDocumentId}");
+                                    }
                                 }
                             }
                         }
+                        else
+                        {
+                            skipCount++;
+                            Log.Error($"S3 Download Failed for Document ID: {doc.PdfDocumentId}");
+                            Log.Error($"Download Result Status: {fileResult.ResultStatus}");
+                            Log.Error($"Error Detail: {fileResult.ErrorDetail}");
+                            Log.Information($"Document will not be uploaded. Status remains 'SendToBCMail'. Will retry on next scheduled job.");
+                        }
                     }
+                    catch (Exception docEx)
+                    {
+                        skipCount++;
+                        Log.Error(docEx, $"Unexpected error processing Document ID {doc.PdfDocumentId}, Filename: {doc.Filename}");
+                    }
+                }
 
+                // Summary logging
+                Log.Information($"\n========== BC Mail Send Process Summary ==========");
+                Log.Information($"Total Documents Processed: {totalDocuments}");
+                Log.Information($"Successfully Sent: {successCount}");
+                Log.Information($"Failed to Send: {failureCount}");
+                Log.Information($"Skipped: {skipCount}");
+                Log.Information($"Process Status: {(failureCount == 0 ? "SUCCESS" : "COMPLETED WITH ERRORS")}");
+                Log.Information("========== BC Mail Send Process Ended ==========\n");
+
+                if (failureCount > 0 || skipCount > 0)
+                {
+                    result.ResultStatus = Dmf.BcMailAdapter.ResultStatus.Fail;
+                }
                 else
                 {
-                    Log.Information($"Unable to fetch {doc.ServerUrl}");
+                    result.ResultStatus = Dmf.BcMailAdapter.ResultStatus.Success;
                 }
             }
+            catch (Exception ex)
+            {
+                Log.Error(ex, "Critical Error in BC Mail Send Process");
+                Log.Information($"Process End Time: {DateTime.UtcNow:yyyy-MM-dd HH:mm:ss.fff} UTC");
+                Log.Information("========== BC Mail Send Process Ended (CRITICAL ERROR) ==========\n");
+                result.ResultStatus = Dmf.BcMailAdapter.ResultStatus.Fail;
+            }
+
             return result;
         }
     }
