@@ -1,5 +1,6 @@
 ﻿using Grpc.Net.Client;
 using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.Logging.Abstractions;
 using Rsbc.Dmf.CaseManagement.Service;
 using Rsbc.Interfaces;
 using System.Net;
@@ -110,7 +111,7 @@ namespace Rsbc.Dmf.BcMailAdapter.Tests
                 }
 
             }
-            sfegUtils = new SftpUtils(Configuration, _caseManagerClient, _documentStorageAdapterClient);
+            sfegUtils = new SftpUtils(Configuration, _caseManagerClient, _documentStorageAdapterClient, NullLogger<SftpUtils>.Instance);
         }
 
         [Fact]
