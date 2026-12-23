@@ -1,13 +1,14 @@
-﻿using System;
+﻿using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.Logging;
+using Pssg.DocumentStorageAdapter;
+using Renci.SshNet;
+using Renci.SshNet.Messages;
+using Rsbc.Dmf.BcMailAdapter.Controllers;
+using Rsbc.Dmf.CaseManagement.Service;
+using System;
+using System.IO;
 using System.Text;
 using System.Threading.Tasks;
-using Rsbc.Dmf.CaseManagement.Service;
-using System.IO;
-using Renci.SshNet;
-using Microsoft.Extensions.Configuration;
-using Serilog;
-using Pssg.DocumentStorageAdapter;
-using Renci.SshNet.Messages;
 
 namespace Rsbc.Interfaces
 {
@@ -19,6 +20,7 @@ namespace Rsbc.Interfaces
 
         private readonly CaseManager.CaseManagerClient _caseManagerClient;
         private readonly DocumentStorageAdapter.DocumentStorageAdapterClient _documentStorageAdapterClient;
+        private readonly ILogger<SftpUtils> _logger;
         private IConfiguration _configuration { get; }
 
         /// <summary>
@@ -27,11 +29,12 @@ namespace Rsbc.Interfaces
         /// <param name="configuration"></param>
         /// <param name="caseManagerClient"></param>
         /// <param name="documentStorageAdapterClient"></param>
-        public SftpUtils(IConfiguration configuration, CaseManager.CaseManagerClient caseManagerClient, DocumentStorageAdapter.DocumentStorageAdapterClient documentStorageAdapterClient)
+        public SftpUtils(IConfiguration configuration, CaseManager.CaseManagerClient caseManagerClient, DocumentStorageAdapter.DocumentStorageAdapterClient documentStorageAdapterClient, ILogger<SftpUtils> logger)
         {
             _configuration = configuration;
             _caseManagerClient = caseManagerClient;
             _documentStorageAdapterClient = documentStorageAdapterClient;
+            _logger = logger;
         }
 
 
@@ -71,7 +74,7 @@ namespace Rsbc.Interfaces
 
             foreach (var file in files)
             {
-                Log.Information(folder + "/" + file.Name);
+                _logger.LogInformation(folder + "/" + file.Name);
 
                 if (file.Attributes.IsDirectory && !file.Name.StartsWith("."))
                 {
@@ -87,7 +90,7 @@ namespace Rsbc.Interfaces
 
         public void CheckConnection()
         {
-            Log.Information("Starting CheckConnection.");
+            _logger.LogInformation("Starting CheckConnection.");
 
             // Attempt to connect to a SCP server.
 
@@ -97,7 +100,7 @@ namespace Rsbc.Interfaces
 
             if (CheckScpSettings(host, username, key))
             {
-                Log.Information("No SCP configuration, skipping operation.");
+                _logger.LogInformation("No SCP configuration, skipping operation.");
             }
             else
             {
@@ -106,7 +109,7 @@ namespace Rsbc.Interfaces
                 using (var client = new SftpClient(connectionInfo))
                 {
                     client.Connect();
-                    Log.Information("Connected.");
+                    _logger.LogInformation("Connected.");
 
                     string folder = _configuration["SCP_FOLDER"];
 
@@ -120,7 +123,7 @@ namespace Rsbc.Interfaces
                 }
 
             }
-            Log.Information("End of CheckConnection.");
+            _logger.LogInformation("End of CheckConnection.");
 
         }
 
@@ -137,23 +140,23 @@ namespace Rsbc.Interfaces
             int failureCount = 0;
             int skipCount = 0;
 
-            Log.Information("========== BC Mail Send Process Started ==========");
+            _logger.LogInformation("========== BC Mail Send Process Started ==========");
             try
             {
                 //Step 1: 
                 // call cms adpter to get the list of documents in "Send to BC Mail " Status
                 var emptyRequest = new Rsbc.Dmf.CaseManagement.Service.EmptyRequest();
-                Log.Information("Retrieving documents with 'SendToBCMail' status from CMS Adapter...");
+                _logger.LogInformation("Retrieving documents with 'SendToBCMail' status from CMS Adapter...");
                 
                 PdfDocumentReply documentsResponse = _caseManagerClient.GetPdfDocuments(emptyRequest);
                 totalDocuments = documentsResponse.PdfDocuments.Count;
 
-                Log.Information($"Retrieved {totalDocuments} document(s) ready for BC Mail processing");
+                _logger.LogInformation($"Retrieved {totalDocuments} document(s) ready for BC Mail processing");
 
                 if (totalDocuments == 0)
                 {
-                    Log.Information("No documents to process. Exiting.");
-                    Log.Information("========== BC Mail Send Process Completed ==========");
+                    _logger.LogInformation("No documents to process. Exiting.");
+                    _logger.LogInformation("========== BC Mail Send Process Completed ==========");
                     return result;
                 }
 
@@ -165,8 +168,8 @@ namespace Rsbc.Interfaces
                 foreach (var doc in documentsResponse.PdfDocuments)
                 {
                     documentNumber++;
-                    Log.Information($"\n--- Processing Document {documentNumber}/{totalDocuments} ---");
-                    Log.Information($"Filename: {doc.Filename}");
+                    _logger.LogInformation($"\n--- Processing Document {documentNumber}/{totalDocuments} ---");
+                    _logger.LogInformation($"Filename: {doc.Filename}");
 
                     try
                     {
@@ -179,12 +182,12 @@ namespace Rsbc.Interfaces
 
                         };
 
-                        Log.Information($"Downloading document from S3: {doc.ServerUrl}");
+                        _logger.LogInformation($"Downloading document from S3: {doc.ServerUrl}");
                         var fileResult = _documentStorageAdapterClient.DownloadFile(s3request);
 
                         if (fileResult.ResultStatus == Pssg.DocumentStorageAdapter.ResultStatus.Success)
                         {
-                            Log.Information($"S3 Download successful. File size: {fileResult.Data.Length} bytes");
+                            _logger.LogInformation($"S3 Download successful. File size: {fileResult.Data.Length} bytes");
 
                             // Step 3
                             // After getting the documents put the files on the SFEG Directory
@@ -202,43 +205,43 @@ namespace Rsbc.Interfaces
 
                             if (CheckScpSettings(host, username, key))
                             {
-                                Log.Error($"SFTP Configuration Error: Missing required SFTP settings (Host, User, or Key). Skipping document {doc.PdfDocumentId}");
+                                _logger.LogError($"SFTP Configuration Error: Missing required SFTP settings (Host, User, or Key). Skipping document {doc.PdfDocumentId}");
                                 skipCount++;
                             }
                             else
                             {
                                 try
                                 {
-                                    Log.Information($"Connecting to SFTP server: {host}");
+                                    _logger.LogInformation($"Connecting to SFTP server: {host}");
                                     var connectionInfo = GetConnectionInfo(host, username, key);
 
                                     using (var client = new SftpClient(connectionInfo))
                                     {
                                         client.Connect();
-                                        Log.Information($"SFTP Connection established to {host}");
+                                        _logger.LogInformation($"SFTP Connection established to {host}");
 
                                         if (string.IsNullOrEmpty(folder))
                                         {
                                             folder = client.WorkingDirectory;
-                                            Log.Information($"Using default SFTP working directory: {folder}");
+                                            _logger.LogInformation($"Using default SFTP working directory: {folder}");
                                         }
                                         else
                                         {
-                                            Log.Information($"Using configured SFTP folder: {folder}");
+                                            _logger.LogInformation($"Using configured SFTP folder: {folder}");
                                         }
 
                                         var stream = new MemoryStream(fileResult.Data.ToByteArray());
 
                                         var filePath = Path.Combine(folder, filename);
-                                        Log.Information($"Uploading to SFTP path: {filePath}");
+                                        _logger.LogInformation($"Uploading to SFTP path: {filePath}");
 
                                         try
                                         {
                                             client.UploadFile(stream, filePath);
-                                            Log.Information($"SFTP Upload successful for {filePath}");
+                                            _logger.LogInformation($"SFTP Upload successful for {filePath}");
 
                                             // Update the status to SENT
-                                            Log.Information($"Updating document status to 'Sent' in CMS for Document: {doc.PdfDocumentId}");
+                                            _logger.LogInformation($"Updating document status to 'Sent' in CMS for Document: {doc.PdfDocumentId}");
                                             var pdfDocument = new PdfDocument()
                                             {
                                                 PdfDocumentId = doc.PdfDocumentId,
@@ -246,17 +249,17 @@ namespace Rsbc.Interfaces
                                             };
 
                                             var statusUpdateResult = _caseManagerClient.UpdateDocumentStatus(pdfDocument);
-                                            Log.Information($"Document status updated to 'Sent'");
+                                            _logger.LogInformation($"Document status updated to 'Sent'");
                                             successCount++;
-                                            Log.Information($"Document {documentNumber} processed successfully");
+                                            _logger.LogInformation($"Document {documentNumber} processed successfully");
                                         }
                                         catch (Exception uploadEx)
                                         {
                                             // set the status to FailedToSend
                                             failureCount++;
                                             result.ResultStatus = Dmf.BcMailAdapter.ResultStatus.Fail;
-                                            Log.Error(uploadEx, $"SFTP Upload Error for Document ID {doc.PdfDocumentId}, Filename: {filename}");
-                                            Log.Information($"Updating document status to 'FailedToSend' in CMS due to upload error");
+                                            _logger.LogError(uploadEx, $"SFTP Upload Error for Document ID {doc.PdfDocumentId}, Filename: {filename}");
+                                            _logger.LogInformation($"Updating document status to 'FailedToSend' in CMS due to upload error");
 
                                             try
                                             {
@@ -268,7 +271,7 @@ namespace Rsbc.Interfaces
                                             }
                                             catch (Exception statusEx)
                                             {
-                                                Log.Error(statusEx, $"Failed to update document status to 'FailedToSend' for Document ID: {doc.PdfDocumentId}");
+                                                _logger.LogError(statusEx, $"Failed to update document status to 'FailedToSend' for Document ID: {doc.PdfDocumentId}");
                                             }
                                         }
                                     }
@@ -277,8 +280,8 @@ namespace Rsbc.Interfaces
                                 {
                                     failureCount++;
                                     result.ResultStatus = Dmf.BcMailAdapter.ResultStatus.Fail;
-                                    Log.Error(sftpConnEx, $"SFTP Connection Error for Document ID {doc.PdfDocumentId}");
-                                    Log.Information($"Updating document status to 'FailedToSend' in CMS due to connection error");
+                                    _logger.LogError(sftpConnEx, $"SFTP Connection Error for Document ID {doc.PdfDocumentId}");
+                                    _logger.LogInformation($"Updating document status to 'FailedToSend' in CMS due to connection error");
 
                                     try
                                     {
@@ -287,11 +290,11 @@ namespace Rsbc.Interfaces
                                             PdfDocumentId = doc.PdfDocumentId,
                                             StatusCode = PdfDocument.Types.StatusCodeOptions.FailedToSend
                                         });
-                                        Log.Error($"Document status updated to 'FailedToSend' (100000006) in CMS");
+                                        _logger.LogInformation($"Document status updated to 'FailedToSend' (100000006) in CMS");
                                     }
                                     catch (Exception statusEx)
                                     {
-                                        Log.Error(statusEx, $"Failed to update document status to 'FailedToSend' for Document ID: {doc.PdfDocumentId}");
+                                        _logger.LogError(statusEx, $"Failed to update document status to 'FailedToSend' for Document ID: {doc.PdfDocumentId}");
                                     }
                                 }
                             }
@@ -299,27 +302,27 @@ namespace Rsbc.Interfaces
                         else
                         {
                             skipCount++;
-                            Log.Error($"S3 Download Failed for Document ID: {doc.PdfDocumentId}");
-                            Log.Error($"Download Result Status: {fileResult.ResultStatus}");
-                            Log.Error($"Error Detail: {fileResult.ErrorDetail}");
-                            Log.Information($"Document will not be uploaded. Status remains 'SendToBCMail'. Will retry on next scheduled job.");
+                            _logger.LogError($"S3 Download Failed for Document ID: {doc.PdfDocumentId}");
+                            _logger.LogError($"Download Result Status: {fileResult.ResultStatus}");
+                            _logger.LogError($"Error Detail: {fileResult.ErrorDetail}");
+                            _logger.LogInformation($"Document will not be uploaded. Status remains 'SendToBCMail'. Will retry on next scheduled job.");
                         }
                     }
                     catch (Exception docEx)
                     {
                         skipCount++;
-                        Log.Error(docEx, $"Unexpected error processing Document ID {doc.PdfDocumentId}, Filename: {doc.Filename}");
+                        _logger.LogError(docEx, $"Unexpected error processing Document ID {doc.PdfDocumentId}, Filename: {doc.Filename}");
                     }
                 }
 
                 // Summary logging
-                Log.Information($"\n========== BC Mail Send Process Summary ==========");
-                Log.Information($"Total Documents Processed: {totalDocuments}");
-                Log.Information($"Successfully Sent: {successCount}");
-                Log.Information($"Failed to Send: {failureCount}");
-                Log.Information($"Skipped: {skipCount}");
-                Log.Information($"Process Status: {(failureCount == 0 ? "SUCCESS" : "COMPLETED WITH ERRORS")}");
-                Log.Information("========== BC Mail Send Process Ended ==========\n");
+                _logger.LogInformation($"\n========== BC Mail Send Process Summary ==========");
+                _logger.LogInformation($"Total Documents Processed: {totalDocuments}");
+                _logger.LogInformation($"Successfully Sent: {successCount}");
+                _logger.LogInformation($"Failed to Send: {failureCount}");
+                _logger.LogInformation($"Skipped: {skipCount}");
+                _logger.LogInformation($"Process Status: {(failureCount == 0 ? "SUCCESS" : "COMPLETED WITH ERRORS")}");
+                _logger.LogInformation("========== BC Mail Send Process Ended ==========\n");
 
                 if (failureCount > 0 || skipCount > 0)
                 {
@@ -332,9 +335,9 @@ namespace Rsbc.Interfaces
             }
             catch (Exception ex)
             {
-                Log.Error(ex, "Critical Error in BC Mail Send Process");
-                Log.Information($"Process End Time: {DateTime.UtcNow:yyyy-MM-dd HH:mm:ss.fff} UTC");
-                Log.Information("========== BC Mail Send Process Ended (CRITICAL ERROR) ==========\n");
+                _logger.LogError(ex, "Critical Error in BC Mail Send Process");
+                _logger.LogInformation($"Process End Time: {DateTime.UtcNow:yyyy-MM-dd HH:mm:ss.fff} UTC");
+                _logger.LogInformation("========== BC Mail Send Process Ended (CRITICAL ERROR) ==========\n");
                 result.ResultStatus = Dmf.BcMailAdapter.ResultStatus.Fail;
             }
 

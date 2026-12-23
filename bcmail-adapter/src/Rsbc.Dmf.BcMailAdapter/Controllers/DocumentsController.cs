@@ -48,6 +48,7 @@ namespace Rsbc.Dmf.BcMailAdapter.Controllers
     {
         private readonly IConfiguration Configuration;
         private readonly ILogger<DocumentsController> _logger;
+        private readonly ILogger<SftpUtils> _sftpLogger;
         private readonly IConverter Converter;
         private readonly CaseManager.CaseManagerClient _caseManagerClient;
         private readonly DocumentStorageAdapter.DocumentStorageAdapterClient _documentStorageAdapterClient;
@@ -59,13 +60,14 @@ namespace Rsbc.Dmf.BcMailAdapter.Controllers
         /// <param name="logger"></param>
         /// <param name="configuration"></param>
         /// <param name="cdgsClient"></param>
-        public DocumentsController(ILogger<DocumentsController> logger, IConfiguration configuration, IConverter converter, CaseManager.CaseManagerClient caseManagerClient, DocumentStorageAdapter.DocumentStorageAdapterClient documentStorageAdapterClient)
+        public DocumentsController(ILogger<DocumentsController> logger, ILogger<SftpUtils> sftpLogger, IConfiguration configuration, IConverter converter, CaseManager.CaseManagerClient caseManagerClient, DocumentStorageAdapter.DocumentStorageAdapterClient documentStorageAdapterClient)
         {
 
             Configuration = configuration;
             _caseManagerClient = caseManagerClient;
             _documentStorageAdapterClient = documentStorageAdapterClient;
             _logger = logger;
+            _sftpLogger = sftpLogger;
             Converter = converter;
             Converter.Error += Converter_Error;
         }
@@ -80,7 +82,7 @@ namespace Rsbc.Dmf.BcMailAdapter.Controllers
         [HttpGet("test")]
         public ActionResult TestBcMail()
         {
-            SftpUtils sfg = new SftpUtils(Configuration, null, null);
+            SftpUtils sfg = new SftpUtils(Configuration, null, null, _sftpLogger);
             sfg.CheckConnection();
             return Ok("Test complete.");
 
