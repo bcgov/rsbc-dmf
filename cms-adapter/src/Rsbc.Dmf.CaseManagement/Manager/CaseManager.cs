@@ -5169,10 +5169,13 @@ namespace Rsbc.Dmf.CaseManagement
 
             try
             {
+                logger.LogInformation("GetPdfDocuments: Starting to retrieve PDF documents with SendToBCMail status.");
+
                 var pdfDocuments = dynamicsContext.dfp_pdfdocuments.Where(
                 d => d.statuscode == (int)StatusCodeOptionSet.SendToBCMail // PDF documents in Send to BC mail Status
                 && d.statecode == 0).ToList();
 
+                logger.LogInformation($"GetPdfDocuments: Found {pdfDocuments.Count} PDF documents with SendToBCMail status.");
 
                 int count = 0;
 
@@ -5181,12 +5184,15 @@ namespace Rsbc.Dmf.CaseManagement
                     count++;
                     if (pdfDocument != null)
                     {
-                        // get the associated document.
+                        logger.LogInformation($"GetPdfDocuments: Processing document {count}/{pdfDocuments.Count} - PdfDocumentId: {pdfDocument.dfp_pdfdocumentid}");
 
+                        // get the associated document.
                         var document = dynamicsContext.bcgov_documenturls.Where(x => x._dfp_pdfdocumentid_value == pdfDocument.dfp_pdfdocumentid).FirstOrDefault();
 
                         if (document != null)
                         {
+                            logger.LogInformation($"GetPdfDocuments: Found associated bcgov_documenturl - DocumentUrlId: {document.bcgov_documenturlid}, Url: {document.bcgov_url}");
+
                             await dynamicsContext.LoadPropertyAsync(pdfDocument, nameof(pdfDocument.dfp_DocumentTypeID));
 
                             await dynamicsContext.LoadPropertyAsync(pdfDocument, nameof(pdfDocument.dfp_CaseId));
@@ -5198,15 +5204,14 @@ namespace Rsbc.Dmf.CaseManagement
 
                             if (pdfDocument.dfp_DriverId?.dfp_licensenumber == null || pdfDocument.dfp_CaseId?.title == null)
                             {
-                                //Log.Information("Info - PDF record has document with no driver ");
-                                Log.Information($"No driver record available for case {pdfDocument?.dfp_CaseId?.title}");
+                                logger.LogWarning($"GetPdfDocuments: Missing driver or case information - CaseId: {pdfDocument.dfp_CaseId?.incidentid}, DriverId: {pdfDocument.dfp_DriverId?.dfp_driverid}, CaseTitle: {pdfDocument?.dfp_CaseId?.title}");
                             }
                             else
                             {
                                 var driverLicenceNumber = pdfDocument.dfp_DriverId.dfp_licensenumber;
 
                                 filename = $"{driverLicenceNumber}-{filename}-DMF";
-
+                                logger.LogInformation($"GetPdfDocuments: Set filename to {filename} for driver {driverLicenceNumber}");
                             }
 
                             filename += ".pdf";
@@ -5220,17 +5225,22 @@ namespace Rsbc.Dmf.CaseManagement
                                 StatusCode = (StatusCodeOptionSet)pdfDocument.statuscode
                             };
                             result.Add(pdfDoc);
+                            logger.LogInformation($"GetPdfDocuments: Added document to result list - Filename: {filename}, ServerUrl: {document.bcgov_url}, Status: {pdfDocument.statuscode}");
                         }
-
+                        else
+                        {
+                            logger.LogWarning($"GetPdfDocuments: Associated bcgov_documenturl NOT FOUND for PdfDocumentId: {pdfDocument.dfp_pdfdocumentid}. Document will be skipped.");
+                        }
 
                     }
 
                 }
 
+                logger.LogInformation($"GetPdfDocuments: Completed processing. Successfully retrieved {result.Count} documents ready to send.");
             }
             catch (Exception e)
             {
-                logger.LogError(e, $"GetPdfDocuments");
+                logger.LogError(e, $"GetPdfDocuments: Exception occurred while retrieving PDF documents. Exception: {e.Message}");
             }
 
             return result;
