@@ -221,8 +221,8 @@ namespace Rsbc.Dmf.BcMailAdapter
             services.AddGrpc(options =>
             {
                 options.EnableDetailedErrors = true;
-                options.MaxReceiveMessageSize = null; 
-                options.MaxSendMessageSize = null; 
+                options.MaxReceiveMessageSize = 50 * 1024 * 1024;
+                options.MaxSendMessageSize = 50 * 1024 * 1024;
             });
 
 
@@ -299,7 +299,7 @@ namespace Rsbc.Dmf.BcMailAdapter
 
                 if (!string.IsNullOrEmpty(Configuration["CMS_ADAPTER_JWT_SECRET"]))
                 {
-                    var initialChannel = GrpcChannel.ForAddress(cmsAdapterURI, new GrpcChannelOptions { HttpClient = httpClient, MaxReceiveMessageSize = null, MaxSendMessageSize = null });
+                    var initialChannel = GrpcChannel.ForAddress(cmsAdapterURI, new GrpcChannelOptions { HttpClient = httpClient, MaxReceiveMessageSize = 50 * 1024 * 1024, MaxSendMessageSize = 50 * 1024 * 1024 });
 
                     var initialClient = new CaseManager.CaseManagerClient(initialChannel);
                     // call the token service to get a token.
@@ -317,7 +317,7 @@ namespace Rsbc.Dmf.BcMailAdapter
                     }
                 }
 
-                var channel = GrpcChannel.ForAddress(cmsAdapterURI, new GrpcChannelOptions { HttpClient = httpClient, MaxReceiveMessageSize = null, MaxSendMessageSize = null });
+                var channel = GrpcChannel.ForAddress(cmsAdapterURI, new GrpcChannelOptions { HttpClient = httpClient, MaxReceiveMessageSize = 50 * 1024 * 1024, MaxSendMessageSize = 50 * 1024 * 1024 });
                 services.AddTransient(_ => new CaseManager.CaseManagerClient(channel));
                 services.AddTransient(_ => new CssManager.CssManagerClient(channel));
             }

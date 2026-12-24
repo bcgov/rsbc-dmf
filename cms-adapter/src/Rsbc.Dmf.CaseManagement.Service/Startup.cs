@@ -95,6 +95,8 @@ namespace Rsbc.Dmf.CaseManagement.Service
             services.AddGrpc(opts =>
             {
                 opts.EnableDetailedErrors = true;
+                opts.MaxSendMessageSize = 50 * 1024 * 1024;
+                opts.MaxSendMessageSize = 50 * 1024 * 1024;     // 50 MB
             });
             services.AddGrpcReflection();
             services.AddDistributedMemoryCache();

@@ -34,7 +34,12 @@ namespace Rsbc.Dmf.CaseManagement.Client
                 var httpClient = new HttpClient(httpClientHandler);
                 // set default request version to HTTP 2. 
                 httpClient.DefaultRequestVersion = HttpVersion.Version20;
-                var channel = GrpcChannel.ForAddress(serviceUrl, new GrpcChannelOptions { HttpClient = httpClient });
+                var channel = GrpcChannel.ForAddress(serviceUrl, new GrpcChannelOptions
+                {
+                    HttpClient = httpClient,
+                    MaxReceiveMessageSize = 50 * 1024 * 1024,
+                    MaxSendMessageSize = 50 * 1024 * 1024
+                });
 
                 if (string.IsNullOrEmpty(clientSecret))
                 {

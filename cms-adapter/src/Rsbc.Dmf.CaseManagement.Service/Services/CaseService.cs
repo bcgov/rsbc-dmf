@@ -1493,12 +1493,21 @@ namespace Rsbc.Dmf.CaseManagement.Service
         {
             var reply = new PdfDocumentReply();
 
+            _logger.LogInformation("GetPdfDocuments (gRPC): Starting gRPC endpoint - retrieving PDF documents from CaseManager");
+
             try
             {
+                _logger.LogInformation("GetPdfDocuments (gRPC): Calling CaseManager.GetPdfDocuments()");
                 var result = await _caseManager.GetPdfDocuments();
 
+                _logger.LogInformation($"GetPdfDocuments (gRPC): CaseManager returned {result.Count()} documents");
+
+                int documentCount = 0;
                 foreach (var item in result)
                 {
+                    documentCount++;
+                    _logger.LogInformation($"GetPdfDocuments (gRPC): Processing returned document {documentCount} - PdfDocumentId: {item.PdfDocumentId}, Filename: {item.Filename}, ServerUrl: {item.ServerUrl}, StatusCode: {item.StatusCode}");
+
                     var pdfDocument = new PdfDocument()
                     {
                         PdfDocumentId = item.PdfDocumentId,
@@ -1507,11 +1516,16 @@ namespace Rsbc.Dmf.CaseManagement.Service
                         StatusCode = ConvertStatusCode(item.StatusCode) 
                     };
                     reply.PdfDocuments.Add(pdfDocument);
+                    _logger.LogInformation($"GetPdfDocuments (gRPC): Added document to gRPC reply - PdfDocumentId: {item.PdfDocumentId}");
                 }
+
+                _logger.LogInformation($"GetPdfDocuments (gRPC): Successfully populated reply with {reply.PdfDocuments.Count} documents");
                 reply.ResultStatus = ResultStatus.Success;
+                _logger.LogInformation("GetPdfDocuments (gRPC): Completed successfully");
             }
             catch (Exception ex)
             {
+                _logger.LogError(ex, $"GetPdfDocuments (gRPC): Exception occurred - {ex.Message}");
                 reply.ErrorDetail = ex.Message;
                 reply.ResultStatus = ResultStatus.Fail;
             }
