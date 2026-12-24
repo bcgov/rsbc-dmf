@@ -9,6 +9,7 @@ using System;
 using System.IO;
 using System.Text;
 using System.Threading.Tasks;
+using static Rsbc.Dmf.CaseManagement.Service.PdfDocument.Types;
 
 namespace Rsbc.Interfaces
 {
@@ -207,6 +208,14 @@ namespace Rsbc.Interfaces
                             {
                                 _logger.LogError($"SFTP Configuration Error: Missing required SFTP settings (Host, User, or Key). Skipping document {doc.PdfDocumentId}");
                                 skipCount++;
+                            }
+                            else if (doc.StatusCode == StatusCodeOptions.FailedToSend)
+                            {
+                                _caseManagerClient.UpdateDocumentStatus(new PdfDocument()
+                                {
+                                    PdfDocumentId = doc.PdfDocumentId,
+                                    StatusCode = PdfDocument.Types.StatusCodeOptions.FailedToSend
+                                });
                             }
                             else
                             {

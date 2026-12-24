@@ -1507,12 +1507,16 @@ namespace Rsbc.Dmf.CaseManagement.Service
                 {
                     documentCount++;
                     _logger.LogInformation($"GetPdfDocuments (gRPC): Processing returned document {documentCount} - PdfDocumentId: {item.PdfDocumentId}, Filename: {item.Filename}, ServerUrl: {item.ServerUrl}, StatusCode: {item.StatusCode}");
+                    if(!ValidatePdfDocument(item))
+                    {
+                        item.StatusCode = StatusCodeOptionSet.FailedToSend;
+                    }
 
                     var pdfDocument = new PdfDocument()
                     {
-                        PdfDocumentId = item.PdfDocumentId,
-                        Filename = item.Filename,
-                        ServerUrl = item.ServerUrl,
+                        PdfDocumentId = item.PdfDocumentId ?? string.Empty,
+                        Filename = item.Filename ?? string.Empty,
+                        ServerUrl = item.ServerUrl ?? string.Empty,
                         StatusCode = ConvertStatusCode(item.StatusCode) 
                     };
                     reply.PdfDocuments.Add(pdfDocument);
@@ -2861,6 +2865,28 @@ namespace Rsbc.Dmf.CaseManagement.Service
             }
 
             return reply;
+        }
+    
+
+        private bool ValidatePdfDocument(CaseManagement.PdfDocument item)
+        {
+            var isValid = true;
+            if (item.ServerUrl == null)
+            {
+                isValid = false;
+                _logger.LogInformation($"Error seneding Document {item.PdfDocumentId}, ServerUrl cannot be null");
+            }
+            if (item.PdfDocumentId == null)
+            {
+                isValid = false;
+                _logger.LogInformation($"Error seneding Document {item.PdfDocumentId}, PdfDocumentId cannot be null");
+            }
+            if (item.Filename == null)
+            {
+                isValid = false;
+                _logger.LogInformation($"Error seneding Document {item.PdfDocumentId}, Filename cannot be null");
+            }
+            return isValid;
         }
     }
 }
