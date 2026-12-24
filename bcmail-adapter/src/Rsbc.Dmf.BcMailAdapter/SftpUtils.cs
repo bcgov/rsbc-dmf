@@ -325,7 +325,7 @@ namespace Rsbc.Interfaces
                         _logger.LogError(docEx, $"Unexpected error processing Document ID {doc.PdfDocumentId}, Filename: {doc.Filename}");
                     }
                 }
-
+                 
                 // Summary logging
                 _logger.LogInformation($"\n========== BC Mail Send Process Summary ==========");
                 _logger.LogInformation($"Total Documents Processed: {totalDocuments}");
